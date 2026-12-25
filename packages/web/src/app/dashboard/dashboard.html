@@ -1,5 +1,5 @@
 <header class="top">
-  <h1>Dashboard</h1>
+  <h1>Home</h1>
   @if (store.status() === 'ready' && !store.missing()) {
   <button
     ui-button
@@ -26,8 +26,8 @@
   <h2>{{ store.missing() ? 'Set your starting balances' : 'Update balances' }}</h2>
   @if (store.missing(); as missing) {
   <p class="muted">
-    Free-to-spend needs a current balance for every account. Still missing: @for (account of
-    missing; track account.accountId; let last = $last) {
+    To work out what you can spend, enter the current balance of every account. Still missing: @for
+    (account of missing; track account.accountId; let last = $last) {
     <strong>{{ account.name }}</strong>{{ last ? '.' : ', ' }} }
   </p>
   }
@@ -39,54 +39,48 @@
   />
 </ui-card>
 } @if (store.view(); as view) {
-<section class="hero" aria-label="Free to spend">
-  <div class="hero-top">
-    <p class="label">Free to spend until payday</p>
-    @if (store.forecast(); as forecast) { @if (view.freePaise <= 0) {
-    <span class="pill bad">Nothing free</span>
-    } @else if (forecast.runwayDays !== null) { @if (forecast.runwayDays < forecast.daysToPayday) {
-    <span class="pill bad">Runs out early</span>
-    } @else {
-    <span class="pill good">Lasts to payday</span>
-    } } }
-  </div>
-  <ui-money [amount]="view.freePaise" size="display" tone="neutral" />
+<section class="hero" aria-label="What you can spend">
+  <p class="label">You can spend</p>
+  <p class="big">
+    <ui-money [amount]="daily(view.freePaise, view.daysToPayday)" size="display" tone="neutral" />
+    <span class="unit">a day</span>
+  </p>
   <p class="when">
-    {{ plural(view.daysToPayday, 'day') }} to payday, {{ formatDay(view.nextPayday) }}
+    <ui-money [amount]="view.freePaise" tone="neutral" /> left for {{ plural(view.daysToPayday,
+    'day') }}, until payday on {{ formatDay(view.nextPayday) }}
   </p>
-  @for (warning of view.warnings; track warning) {
-  <p class="warning" role="status">{{ warning }}</p>
-  } @if (store.forecast(); as forecast) {
-  <app-runway [free]="view.freePaise" [projected]="forecast.projectedFreePaise" />
-  <div class="facts">
-    <div>
-      @if (forecast.runwayDays === null) {
-      <p class="fact-note">No spending recorded in the last {{ forecast.windowDays }} days.</p>
-      } @else {
-      <p class="fact-label">Spending a day</p>
-      <ui-money [amount]="forecast.burnPaisePerDay" tone="neutral" size="lg" />
-      <p class="fact-note">over the last {{ forecast.windowDays }} days</p>
-      }
-    </div>
-    <div>
-      <p class="fact-label">Expected free on payday</p>
-      <ui-money [amount]="forecast.projectedFreePaise" tone="neutral" size="lg" />
-    </div>
-  </div>
   @if (view.freePaise <= 0) {
-  <p class="verdict">Your reserves and bills already use up everything you have until payday.</p>
-  } @else if (forecast.runwayDays !== null) { @if (forecast.runwayDays < forecast.daysToPayday) {
+  <p class="verdict">Your bills and savings already use up everything until payday.</p>
+  } @else if (store.forecast(); as forecast) { @if (forecast.runwayDays !== null &&
+  forecast.runwayDays < forecast.daysToPayday) {
   <p class="verdict">
-    At this pace your free money lasts {{ plural(forecast.runwayDays, 'day') }}, {{
-    plural(forecast.daysToPayday - forecast.runwayDays, 'day') }} short of payday.
+    Slow down: at your recent pace this runs out in {{ plural(forecast.runwayDays, 'day') }}.
   </p>
-  } @else {
-  <p class="verdict">At this pace it lasts {{ plural(forecast.runwayDays, 'day') }}.</p>
-  } } }
+  } } @for (warning of view.warnings; track warning) {
+  <p class="warning" role="status">{{ warning }}</p>
+  }
 </section>
 
-<ui-card class="breakdown">
-  <h2>How this is worked out</h2>
+<a class="add" routerLink="/quick-add">Add a spend</a>
+
+@if (store.upcoming().length > 0) {
+<section aria-labelledby="d-upcoming">
+  <h2 id="d-upcoming">Coming up</h2>
+  <ui-card>
+    <ul class="lines">
+      @for (item of store.upcoming(); track item.id + item.date) {
+      <li>
+        <span>{{ item.name }}<br /><small class="muted">{{ formatDay(item.date) }}</small></span>
+        <ui-money [amount]="item.amountPaise" tone="neutral" />
+      </li>
+      }
+    </ul>
+  </ui-card>
+</section>
+}
+
+<details class="breakdown">
+  <summary>Why this amount?</summary>
   <ul class="lines">
     @for (line of view.lines; track line.label) {
     <li>
@@ -96,94 +90,10 @@
     }
   </ul>
   <p class="total">
-    <span>Free to spend</span>
+    <span>Left until payday</span>
     <ui-money [amount]="view.freePaise" tone="neutral" size="lg" />
   </p>
-</ui-card>
-
-<section aria-labelledby="d-pots">
-  <h2 id="d-pots">Pots</h2>
-  @if (store.pots().length === 0) {
-  <ui-state-message
-    kind="empty"
-    title="No pots yet"
-    description="Pots set money aside for a buffer or a bill. Make one from Pots in the menu."
-  />
-  } @else {
-  <ui-card>
-    <ul class="pot-list">
-      @for (pot of store.pots(); track pot.id) {
-      <li>
-        <div class="pot-head">
-          <span class="pot-name">{{ pot.name }} <ui-badge>{{ pot.kind }}</ui-badge></span>
-          <ui-money [amount]="pot.balancePaise" tone="neutral" size="lg" />
-        </div>
-        @if (pot.targetPaise !== null) {
-        <meter
-          min="0"
-          max="100"
-          [value]="percent(pot.balancePaise, pot.targetPaise)"
-          [attr.aria-label]="pot.name + ' funded'"
-        ></meter>
-        <p class="pot-note">
-          <span>of <ui-money [amount]="pot.targetPaise" tone="neutral" /> target</span>
-          @if (pot.dueDate !== null) {
-          <span>Due {{ formatDay(pot.dueDate) }}</span>
-          }
-        </p>
-        } @else if (pot.dueDate !== null) {
-        <p class="pot-note">
-          <span>Due {{ formatDay(pot.dueDate) }}</span>
-        </p>
-        }
-      </li>
-      }
-    </ul>
-  </ui-card>
-  }
-</section>
-
-<div class="grid two">
-  <section aria-labelledby="d-cards">
-    <h2 id="d-cards">Card dues</h2>
-    @if (store.cardDues().length === 0) {
-    <p class="muted">No card balance owed.</p>
-    } @else {
-    <ui-card>
-      <ul class="lines">
-        @for (due of store.cardDues(); track due.accountId) {
-        <li>
-          <span
-            >{{ due.name }}<br /><small class="muted"
-              >next due {{ formatDay(due.nextDue) }}</small
-            ></span
-          >
-          <ui-money [amount]="due.owedPaise" tone="neutral" />
-        </li>
-        }
-      </ul>
-    </ui-card>
-    }
-  </section>
-
-  <section aria-labelledby="d-upcoming">
-    <h2 id="d-upcoming">Due before payday</h2>
-    @if (store.upcoming().length === 0) {
-    <p class="muted">Nothing scheduled before payday.</p>
-    } @else {
-    <ui-card>
-      <ul class="lines">
-        @for (item of store.upcoming(); track item.id + item.date) {
-        <li>
-          <span>{{ item.name }}<br /><small class="muted">{{ formatDay(item.date) }}</small></span>
-          <ui-money [amount]="item.amountPaise" tone="neutral" />
-        </li>
-        }
-      </ul>
-    </ui-card>
-    }
-  </section>
-</div>
+</details>
 } } @default {
 <ui-state-message kind="loading" title="Loading your numbers" />
 } }
