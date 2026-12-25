@@ -27,7 +27,7 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
-    "jsdom": "^30.0.0"
+    "jsdom": "^31.3.0"
   },
   "engines": {
     "node": "^24.15.0"
