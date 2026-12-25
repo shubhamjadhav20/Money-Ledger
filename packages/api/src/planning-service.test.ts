@@ -478,3 +478,50 @@ describe('computeFree(): the headline number', () => {
     await updateSettings(db, { card_exposure: 'all_outstanding' });
   });
 });
+
+describe('entries dated the same day as the balance', () => {
+  // Explicit times: now() can give two statements the same millisecond.
+  const typedAt = (id: string, time: string) =>
+    sql`update transactions set created_at = ${`2026-11-12T${time}Z`} where id = ${id}`.execute(db);
+  const save = async (accountId: string, rupees: number) => {
+    await setCheckpoint(
+      db,
+      { accountId, date: d(11, 12), amountPaise: paise(rupees * 100) },
+      newId,
+    );
+  };
+  const savedAt = (time: string) =>
+    sql`update balance_checkpoints set created_at = ${`2026-11-12T${time}Z`}`.execute(db);
+  const pendingIds = async () =>
+    (await currentBalances(db, TODAY)).pendingOutflows.map((p) => p.id);
+  const balanceOf = async (accountId: string) =>
+    (await currentBalances(db, TODAY)).balances.find((b) => b.accountId === accountId)
+      ?.balancePaise;
+
+  it('counts an entry typed after the balance was saved, not one typed before', async () => {
+    await save('bank', 1000);
+    await savedAt('10:00:00');
+    await tx('before', 'bank', d(11, 12), -100, { status: 'pending' });
+    await typedAt('before', '09:00:00');
+    await tx('after', 'bank', d(11, 12), -200, { status: 'pending' });
+    await typedAt('after', '11:00:00');
+    expect(await pendingIds()).toEqual(['after']);
+  });
+
+  it('never adds a same-day statement row on top of the balance', async () => {
+    await save('bank', 1000);
+    await savedAt('10:00:00');
+    await tx('row', 'bank', d(11, 12), -100);
+    await typedAt('row', '11:00:00');
+    expect(await balanceOf('bank')).toBe(100_000);
+  });
+
+  it('saving the balance again on the same day covers what was typed before it', async () => {
+    await save('bank', 1000);
+    await savedAt('10:00:00');
+    await tx('lunch', 'bank', d(11, 12), -100, { status: 'pending' });
+    await typedAt('lunch', '11:00:00');
+    await save('bank', 900);
+    expect(await pendingIds()).toEqual([]);
+  });
+});

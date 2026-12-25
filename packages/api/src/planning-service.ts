@@ -37,6 +37,7 @@ import type {
   Pot,
   PotMovement,
 } from '@ledger/core';
+import { sql } from 'kysely';
 import type { Kysely, Selectable } from 'kysely';
 import type { Database, PotsTable, SettingsTable } from './db/schema.ts';
 
@@ -433,7 +434,11 @@ export async function setCheckpoint(
       amount_paise: input.amountPaise,
     })
     .onConflict((oc) =>
-      oc.columns(['account_id', 'date']).doUpdateSet({ amount_paise: input.amountPaise }),
+      oc.columns(['account_id', 'date']).doUpdateSet({
+        amount_paise: input.amountPaise,
+        // Saving again moves the cut-off: what was typed before now is part of this balance.
+        created_at: sql<Date>`now()`,
+      }),
     )
     .execute();
 }
@@ -457,15 +462,15 @@ export async function currentBalances(
     db.selectFrom('balance_checkpoints').selectAll().where('date', '<=', today).execute(),
     db
       .selectFrom('transactions')
-      .select(['id', 'account_id', 'date', 'amount', 'status'])
+      .select(['id', 'account_id', 'date', 'amount', 'status', 'source', 'created_at'])
       .execute(),
   ]);
 
-  const latest = new Map<string, { date: LocalDate; amount: Paise }>();
+  const latest = new Map<string, { date: LocalDate; amount: Paise; savedAt: Date }>();
   for (const c of checkpoints) {
     const best = latest.get(c.account_id);
     if (best === undefined || c.date > best.date)
-      latest.set(c.account_id, { date: c.date, amount: c.amount_paise });
+      latest.set(c.account_id, { date: c.date, amount: c.amount_paise, savedAt: c.created_at });
   }
 
   const pendingOutflows: { id: string; amountPaise: Paise }[] = [];
@@ -478,7 +483,14 @@ export async function currentBalances(
     if (cp === undefined) {
       return { accountId: a.id, name: a.name, kind: a.kind, balancePaise: null, asOf: null, cycle };
     }
-    const after = txs.filter((t) => t.account_id === a.id && t.date > cp.date);
+    // Dates have no time, so on the balance's own date the order of typing decides. Statement rows
+    // from that date are taken to be in the balance already.
+    const after = txs.filter(
+      (t) =>
+        t.account_id === a.id &&
+        (t.date > cp.date ||
+          (t.date === cp.date && t.source !== 'import' && t.created_at > cp.savedAt)),
+    );
     // Cash is never confirmed by a statement, so its pending entries are its balance movements.
     const moving = after.filter((t) => t.status === 'posted' || a.kind === 'cash');
     if (a.kind !== 'cash') {
