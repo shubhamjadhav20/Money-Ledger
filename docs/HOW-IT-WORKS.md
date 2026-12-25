@@ -144,7 +144,7 @@ Then the planning tables (migration `003_planning`), which feed the free-to-spen
 - `scheduled_items`: money that will leave on a known date, once or monthly (rent, recharge).
 - `balance_checkpoints`: "this account held this much on this date", stated by you (cards:
   negative when money is owed). Today's balance is the latest checkpoint plus the transactions
-  dated after it. This avoids pretending we can know balances from partial statements.
+  dated after it, plus entries you typed for that same date after saving the balance. This avoids pretending we can know balances from partial statements.
 
 **Drivers.** `bigint` comes back as a safe JS number (an error if it ever would not fit) and
 `date` as plain `YYYY-MM-DD` text. **Tests** run on PGlite, which is real Postgres compiled to
@@ -169,7 +169,7 @@ adding a third-party package.
   1. balances now (checkpoint plus later transactions; cash entries count even while pending);
   2. minus what you owe on cards (either everything, or only what falls due before payday);
   3. minus buffer and bill-pot reserves;
-  4. minus pending bank entries not yet on a statement (and dated after your last checkpoint,
+  4. minus pending bank entries not yet on a statement (and dated after your last checkpoint (or typed after it on the same day),
      so nothing is counted twice);
   5. minus scheduled outflows between today and the next payday.
   If any account has no checkpoint it refuses with the list of missing ones instead of guessing,

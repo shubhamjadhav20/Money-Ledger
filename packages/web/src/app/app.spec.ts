@@ -26,12 +26,12 @@ describe('App shell', () => {
     expect(el.querySelector('main#main')).not.toBeNull();
   });
 
-  it('offers only the gallery until a token is connected', async () => {
+  it('offers no links until a token is connected', async () => {
     setup();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const nav = query(fixture.nativeElement as HTMLElement, 'nav');
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent.trim())).toEqual(['Gallery']);
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent.trim())).toEqual([]);
     expect(nav.querySelector('button')).toBeNull();
   });
 
@@ -42,42 +42,22 @@ describe('App shell', () => {
     await fixture.whenStable();
     const nav = query(fixture.nativeElement as HTMLElement, 'nav');
     expect([...nav.querySelectorAll('a')].map((a) => a.textContent.trim())).toEqual([
-      'Dashboard',
-      'Transactions',
-      'Import',
-      'Reconcile',
-      'Pots',
-      'Payday',
-      'Gallery',
+      'Home',
+      'Add',
+      'History',
+      'More',
     ]);
     expect(query(nav, 'button').textContent.trim()).toBe('Disconnect');
   });
 
-  it('puts Quick add outside the tab bar once connected, and not before', async () => {
-    const { auth } = setup();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('a.quick')).toBeNull();
-    auth.connect('tok');
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const quick = query(el, 'a.quick');
-    expect(quick.textContent.trim()).toBe('Quick add');
-    expect(quick.getAttribute('href')).toBe('/quick-add');
-    expect(query(el, 'nav').contains(quick)).toBe(false);
-  });
-
-  it('a capture-only token gets Quick add and Disconnect, and no screen links', async () => {
+  it('a capture-only token gets Add and Disconnect, and no other screens', async () => {
     const { auth } = setup();
     auth.connect('tok', { captureOnly: true });
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    const nav = query(el, 'nav');
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent.trim())).toEqual(['Gallery']);
-    expect(query(el, 'a.quick')).toBeTruthy();
-    expect(query(el, '.shell').classList.contains('limited')).toBe(true);
+    const nav = query(fixture.nativeElement as HTMLElement, 'nav');
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent.trim())).toEqual(['Add']);
+    expect(query(nav, 'button').textContent.trim()).toBe('Disconnect');
   });
 
   it('disconnect forgets the token and goes to the connect screen', async () => {
@@ -125,6 +105,7 @@ describe('Routing', () => {
     '/reconcile',
     '/pots',
     '/payday',
+    '/more',
     '/nowhere',
   ])('%s asks a signed-out visitor to connect', async (url) => {
     const { router } = setup();
@@ -142,7 +123,7 @@ describe('Routing', () => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl(url);
       expect(router.url).toBe('/dashboard');
-      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Dashboard');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Home');
     },
   );
 

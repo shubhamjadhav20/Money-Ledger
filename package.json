@@ -15,6 +15,7 @@
     "test": "vitest run",
     "build": "pnpm -r --if-present run build",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm test:web && pnpm build",
+    "demo": "node scripts/demo.ts",
     "fixtures": "node scripts/generate-fixtures.ts",
     "test:coverage": "vitest run --coverage",
     "test:web": "pnpm --filter @ledger/web test",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { localDate } from './dates.ts';
-import { freeToSpend } from './free-to-spend.ts';
+import { freeToSpend, perDay } from './free-to-spend.ts';
 import type { FreeToSpendInput } from './free-to-spend.ts';
 import { paise } from './money.ts';
 
@@ -158,5 +158,15 @@ describe('freeToSpend()', () => {
       'DemoCard owed',
       'Buffer pot',
     ]);
+  });
+});
+
+describe('perDay', () => {
+  it.each([
+    [1_235_100, 13, 95_000],
+    [50_000, 0, 50_000],
+    [-10_000, 5, 0],
+  ])('%i paise over %i days gives %i', (free, days, expected) => {
+    expect(perDay(paise(free), days)).toBe(expected);
   });
 });

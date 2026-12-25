@@ -30,4 +30,5 @@ export const PROTECTED_PREFIXES = [
   '/pots',
   '/payday',
   '/quick-add',
+  '/more',
 ] as const;

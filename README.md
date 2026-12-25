@@ -9,6 +9,13 @@ Personal finance ledger: import bank/card statements, reconcile messy transactio
 - Node 24 (see `.nvmrc`; Angular in M5 needs `>=24.15`)
 - pnpm via corepack: `corepack enable pnpm` (version pinned in `package.json`)
 
+## Try it
+
+```sh
+pnpm install
+pnpm demo   # fake data, no Postgres; prints a token, then open http://localhost:4200
+```
+
 ## Commands
 
 ```sh

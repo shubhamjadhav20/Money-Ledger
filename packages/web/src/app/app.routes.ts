@@ -11,7 +11,7 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
-    title: 'Dashboard · Ledger',
+    title: 'Home · Ledger',
     canActivate: [connectedOnly],
     loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
   },
@@ -50,6 +50,12 @@ export const routes: Routes = [
     title: 'Quick add · Ledger',
     canActivate: [signedIn],
     loadComponent: () => import('./quick-add/quick-add').then((m) => m.QuickAdd),
+  },
+  {
+    path: 'more',
+    title: 'More · Ledger',
+    canActivate: [connectedOnly],
+    loadComponent: () => import('./more/more').then((m) => m.More),
   },
   {
     path: 'gallery',

@@ -10,36 +10,23 @@
       </button>
       }
     </header>
-    @if (auth.connected()) {
-    <a class="quick" routerLink="/quick-add" routerLinkActive="active" ariaCurrentWhenActive="page"
-      ><ui-icon name="plus" /><span>Quick add</span></a
-    >
-    }
     <nav aria-label="Main">
       @if (auth.connected() && !auth.captureOnly()) {
       <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><ui-icon name="home" /><span>Dashboard</span></a
+        ><ui-icon name="home" /><span>Home</span></a
       >
+      } @if (auth.connected()) {
+      <a routerLink="/quick-add" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><ui-icon name="plus" /><span>Add</span></a
+      >
+      } @if (auth.connected() && !auth.captureOnly()) {
       <a routerLink="/transactions" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><ui-icon name="list" /><span>Transactions</span></a
+        ><ui-icon name="list" /><span>History</span></a
       >
-      <a routerLink="/import" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><ui-icon name="upload" /><span>Import</span></a
+      <a routerLink="/more" routerLinkActive="active" ariaCurrentWhenActive="page"
+        ><ui-icon name="pots" /><span>More</span></a
       >
-      <a routerLink="/reconcile" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><ui-icon name="match" /><span>Reconcile</span></a
-      >
-      <a routerLink="/pots" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><ui-icon name="pots" /><span>Pots</span></a
-      >
-      <a routerLink="/payday" routerLinkActive="active" ariaCurrentWhenActive="page"
-        ><ui-icon name="payday" /><span>Payday</span></a
-      >
-      }
-      <a class="minor" routerLink="/gallery" routerLinkActive="active" ariaCurrentWhenActive="page"
-        >Gallery</a
-      >
-      @if (auth.connected()) {
+      } @if (auth.connected()) {
       <button class="exit" type="button" (click)="disconnect()">
         <ui-icon name="logout" />Disconnect
       </button>

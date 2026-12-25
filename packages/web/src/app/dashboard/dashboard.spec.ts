@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ApiClient, ApiError } from '../api/api-client';
 import type { FreeResult } from '../api/api-client';
 import { decodeMissing } from '../api/models';
@@ -10,7 +11,9 @@ import { Dashboard } from './dashboard';
 
 async function render(over: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi(over);
-  TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: api }] });
+  TestBed.configureTestingModule({
+    providers: [{ provide: ApiClient, useValue: api }, provideRouter([])],
+  });
   const fixture = TestBed.createComponent(Dashboard);
   await fixture.whenStable();
   fixture.detectChanges();
@@ -22,17 +25,19 @@ const missing: FreeResult = { kind: 'missing-balances', accounts: decodeMissing(
 describe('Dashboard', () => {
   it('shows a loading state before the numbers arrive', () => {
     const api = fakeApi({ free: () => new Promise(() => undefined) });
-    TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: api }] });
+    TestBed.configureTestingModule({
+      providers: [{ provide: ApiClient, useValue: api }, provideRouter([])],
+    });
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Loading your numbers');
   });
 
-  it('leads with free-to-spend and the days to payday', async () => {
+  it('leads with the amount per day, then the total and payday', async () => {
     const { root } = await render();
-    const hero = query(root, '.hero');
-    expect(hero.textContent).toContain('₹32,500.00');
-    expect(hero.textContent).toContain('20 days to payday, Mon, 7 Dec');
+    const hero = query(root, '.hero').textContent.replace(/\s+/g, ' ');
+    expect(hero).toContain('₹1,625.00');
+    expect(hero).toContain('₹32,500.00 left for 20 days, until payday on Mon, 7 Dec');
   });
 
   it('shows warnings as status messages', async () => {
@@ -52,69 +57,30 @@ describe('Dashboard', () => {
     expect(lines[1]).toContain('Card dues');
   });
 
-  it('forecasts the daily burn and says the money lasts to payday, in words', async () => {
+  it('keeps the working folded away until asked', async () => {
     const { root } = await render();
-    const text = root.textContent;
-    expect(text).toContain('₹1,200.00');
-    expect(text).toContain('Lasts to payday');
-    expect(text).toContain('Expected free on payday');
+    expect((query(root, 'details.breakdown') as HTMLDetailsElement).open).toBe(false);
   });
 
-  it('warns in words when free money will run out before payday', async () => {
+  it('warns in words when money will run out before payday', async () => {
     const { root } = await render({
-      forecast: () =>
-        Promise.resolve(
-          decodeForecast({ ...FORECAST_JSON, runwayDays: 12, projectedFreePaise: -500 }),
-        ),
+      forecast: () => Promise.resolve(decodeForecast({ ...FORECAST_JSON, runwayDays: 12 })),
     });
-    expect(root.textContent).toContain('Runs out early');
-    expect(root.textContent).toContain('12 days, 8 days short of payday');
+    expect(root.textContent).toContain('this runs out in 12 days');
   });
 
-  it('says plainly when reserves already use up everything, instead of a runway', async () => {
+  it('says plainly when bills and savings already use up everything', async () => {
     const { root } = await render({
       free: () => Promise.resolve({ kind: 'ready', free: { ...FREE, freePaise: paise(-250_000) } }),
-      forecast: () =>
-        Promise.resolve(
-          decodeForecast({ ...FORECAST_JSON, runwayDays: 0, projectedFreePaise: -900_000 }),
-        ),
     });
-    expect(root.textContent).toContain('Nothing free');
-    expect(root.textContent).toContain('already use up everything you have until payday');
-    expect(root.textContent).not.toContain('Runs out early');
+    expect(root.textContent).toContain('already use up everything until payday');
+    expect(root.textContent).not.toContain('runs out in');
   });
 
-  it('says so when nothing has been spent recently', async () => {
-    const { root } = await render({
-      forecast: () => Promise.resolve(decodeForecast({ ...FORECAST_JSON, runwayDays: null })),
-    });
-    expect(root.textContent).toContain('No spending recorded in the last 14 days.');
-  });
-
-  it('lists pots with a labelled meter only when they have a target', async () => {
+  it('lists what is coming up before payday', async () => {
     const { root } = await render();
-    const meters = root.querySelectorAll('meter');
-    expect(meters).toHaveLength(1);
-    expect(meters[0]?.getAttribute('aria-label')).toBe('Emergency buffer funded');
-    expect(meters[0]?.getAttribute('value')).toBe('20');
-    expect(root.textContent).toContain('Rent');
-    expect(root.textContent).toContain('Due Tue, 1 Dec');
-  });
-
-  it('shows an empty state when there are no pots', async () => {
-    const { root } = await render({ pots: () => Promise.resolve([]) });
-    expect(root.textContent).toContain('No pots yet');
-  });
-
-  it('lists card dues and what falls due before payday', async () => {
-    const { root } = await render();
-    const cards = query(root, '[aria-labelledby=d-cards]').textContent;
-    expect(cards).toContain('ICICI card');
-    expect(cards).toContain('₹12,000.00');
-    expect(cards).toContain('next due Tue, 8 Dec');
     const upcoming = query(root, '[aria-labelledby=d-upcoming]').textContent;
     expect(upcoming).toContain('Streaming');
-    expect(upcoming).toContain('Insurance premium');
     expect(upcoming).toContain('Rent');
   });
 
@@ -156,7 +122,7 @@ describe('Dashboard', () => {
   it('shows the problem with a retry when loading fails', async () => {
     let fail = true;
     const { fixture, root } = await render({
-      pots: () =>
+      scheduled: () =>
         fail
           ? Promise.reject(new ApiError(0, 'unreachable', 'Could not reach the server'))
           : Promise.resolve([]),

@@ -67,6 +67,12 @@ const shortDate = (date: LocalDate): string => {
 
 const max = (a: Paise, b: Paise): Paise => (a > b ? a : b);
 
+/** Whole rupees that can be spent each day until payday. Never negative; payday today counts as one day. */
+export function perDay(freePaise: Paise, daysToPayday: number): Paise {
+  const each = Math.floor(freePaise / Math.max(1, daysToPayday) / 100) * 100;
+  return paise(Math.max(0, each));
+}
+
 export function freeToSpend(input: FreeToSpendInput): FreeToSpendResult {
   const lines: FreeToSpendLine[] = [];
   const deduct = (label: string, amount: Paise): void => {
